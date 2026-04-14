@@ -1,0 +1,14 @@
+[package]
+name = "bevy-3ds"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ctru-rs = { git = "https://github.com/rust3ds/ctru-rs" }
+citro3d = { git = "https://github.com/rust3ds/citro3d-rs" }
+bevy = { version = "~0.18", default-features = false }
+# OGG decoder
+lewton = "0.10"
+
+[package.metadata.cargo-3ds]
+romfs_dir = "romfs"
