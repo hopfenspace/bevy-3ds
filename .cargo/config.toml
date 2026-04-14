@@ -1,0 +1,9 @@
+[build]
+target = "armv6k-nintendo-3ds"
+
+[env]
+DEVKITPRO = "/opt/devkitpro"
+DEVKITARM = "/opt/devkitpro/devkitARM"
+
+[target.armv6k-nintendo-3ds]
+linker = "/opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc"
