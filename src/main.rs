@@ -3,22 +3,21 @@
 mod audio;
 mod debug_input;
 mod input;
+mod player;
 mod render;
 
-use crate::render::{BevyWorld, Sprite};
-use audio::PlayAudio;
+use crate::render::BevyWorld;
 use bevy::app::ScheduleRunnerPlugin;
 use bevy::app::TaskPoolPlugin;
 use bevy::diagnostic::FrameCountPlugin;
-use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::time::TimePlugin;
 use citro2d::color::Rgba;
-use citro2d::texture::Texture;
 use citro2d::C2d;
 use ctru::prelude::*;
 use input::ExitRequested;
 use input::Input3dsPlugin;
+use player::PlayerPlugin;
 use render::{ColorRect, TextureStorage};
 
 const CLEAR_COLOR: Rgba = Rgba {
@@ -33,13 +32,6 @@ fn main() {
     let hid = Hid::new().unwrap();
     let gfx = Gfx::new().unwrap();
     let _romfs = ctru::services::romfs::RomFS::new().unwrap();
-
-    unsafe {
-        Instant::set_elapsed(|| {
-            static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-            EPOCH.get_or_init(std::time::Instant::now).elapsed()
-        });
-    }
 
     std::panic::set_hook(Box::new(|info| {
         println!("PANIC: {info}");
@@ -60,10 +52,10 @@ fn main() {
     app.add_plugins(TimePlugin);
     app.add_plugins(ScheduleRunnerPlugin::run_once());
     app.add_plugins(Input3dsPlugin);
+    app.add_plugins(PlayerPlugin);
     app.add_plugins(debug_input::DebugInputPlugin);
     app.add_plugins(audio::Audio3dsPlugin);
     app.add_systems(Startup, setup_scene);
-    // app.add_systems(Startup, play_music);
 
     app.world_mut().insert_non_send_resource(hid);
     app.world_mut()
@@ -87,7 +79,7 @@ fn main() {
     }
 }
 
-fn setup_scene(mut commands: Commands, mut textures: NonSendMut<TextureStorage>) {
+fn setup_scene(mut commands: Commands) {
     // Background
     commands.spawn((
         ColorRect {
@@ -107,22 +99,5 @@ fn setup_scene(mut commands: Commands, mut textures: NonSendMut<TextureStorage>)
         },
         Transform::from_xyz(200.0, 120.0, 0.0),
     ));
-
-    let (handle, section) = textures.load_png("romfs:/icon.png");
-    commands.spawn((
-        Sprite { handle, section },
-        Transform::from_xyz(0.0, 0.0, 1.0),
-    ));
 }
 
-fn play_music(mut commands: Commands) {
-    // commands.spawn((
-    //     audio::StreamingAudio {
-    //         path: "romfs:/SkyRuins.pcm".into(),
-    //         sample_rate: 44100.0,
-    //         stereo: false,
-    //         looping: true,
-    //     },
-    //     PlayAudio,
-    // ));
-}

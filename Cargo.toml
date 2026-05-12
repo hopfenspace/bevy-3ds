@@ -13,6 +13,8 @@ ctru-rs = { git = "https://github.com/rust3ds/ctru-rs" }
 
 bevy = { version = "~0.18", default-features = false }
 image = { version = "~0.25", default-features = false, features = ["png"] }
+leafwing-input-manager = { version = "0.20", default-features = false }
+serde = { version = "1", features = ["derive"] }
 # OGG decoder
 lewton = "0.10"
 

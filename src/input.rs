@@ -1,10 +1,20 @@
+use bevy::ecs::system::StaticSystemParam;
+use bevy::ecs::system::lifetimeless::SRes;
 use bevy::input::ButtonInput;
 use bevy::prelude::*;
 use ctru::services::hid::Hid;
 use ctru::services::hid::KeyPad;
+use leafwing_input_manager::InputControlKind;
+use leafwing_input_manager::buttonlike::ButtonValue;
+use leafwing_input_manager::clashing_inputs::BasicInputs;
+use leafwing_input_manager::plugin::InputManagerSystem;
+use leafwing_input_manager::prelude::serde_typetag;
+use leafwing_input_manager::user_input::updating::{CentralInputStore, UpdatableInput};
+use leafwing_input_manager::user_input::{Buttonlike, UserInput};
+use serde::{Deserialize, Serialize};
 
 /// 3DS button enum for use with Bevy's `ButtonInput<Button3ds>`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Reflect)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Reflect, Serialize, Deserialize)]
 pub enum Button3ds {
     A,
     B,
@@ -20,6 +30,38 @@ pub enum Button3ds {
     DPadDown,
     DPadLeft,
     DPadRight,
+}
+
+impl UserInput for Button3ds {
+    fn kind(&self) -> InputControlKind {
+        InputControlKind::Button
+    }
+    fn decompose(&self) -> BasicInputs {
+        BasicInputs::Simple(Box::new(*self))
+    }
+}
+
+#[serde_typetag]
+impl Buttonlike for Button3ds {
+    fn get_pressed(&self, input_store: &CentralInputStore, _gamepad: Entity) -> Option<bool> {
+        input_store.pressed(self)
+    }
+}
+
+impl UpdatableInput for Button3ds {
+    type SourceData = SRes<ButtonInput<Button3ds>>;
+
+    fn compute(
+        mut central_input_store: ResMut<CentralInputStore>,
+        source_data: StaticSystemParam<Self::SourceData>,
+    ) {
+        for button in source_data.get_pressed() {
+            central_input_store.update_buttonlike(*button, ButtonValue::from_pressed(true));
+        }
+        for button in source_data.get_just_released() {
+            central_input_store.update_buttonlike(*button, ButtonValue::from_pressed(false));
+        }
+    }
 }
 
 /// Circle Pad analog stick state (normalized to -1.0..1.0).
@@ -93,6 +135,7 @@ fn update_3ds_input(
     circle_pad.y = (cy as f32 / 156.0).clamp(-1.0, 1.0);
 
     // TODO: C-Stick not available in current ctru-rs API
+    let _ = c_stick;
 }
 
 pub struct Input3dsPlugin;
@@ -103,6 +146,9 @@ impl Plugin for Input3dsPlugin {
         app.init_resource::<CirclePad>();
         app.init_resource::<CStick>();
         app.init_resource::<ExitRequested>();
-        app.add_systems(PreUpdate, update_3ds_input);
+        app.add_systems(
+            PreUpdate,
+            update_3ds_input.before(InputManagerSystem::Unify),
+        );
     }
 }
