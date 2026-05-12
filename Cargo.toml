@@ -5,8 +5,9 @@ edition = "2021"
 
 [dependencies]
 ctru-rs = { git = "https://github.com/rust3ds/ctru-rs" }
-citro3d = { git = "https://github.com/rust3ds/citro3d-rs" }
+citro2d = { git = "https://github.com/hopfenspace/rust-3ds", features = ["image"], rev = "278747be41a97e46d81725c14e4ede3d955b7e7b" }
 bevy = { version = "~0.18", default-features = false }
+image = { version = "~0.25", default-features = false, features = ["png"] }
 # OGG decoder
 lewton = "0.10"
 

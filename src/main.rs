@@ -5,6 +5,7 @@ mod debug_input;
 mod input;
 mod render;
 
+use crate::render::BevyWorld;
 use audio::PlayAudio;
 use bevy::app::ScheduleRunnerPlugin;
 use bevy::app::TaskPoolPlugin;
@@ -12,18 +13,19 @@ use bevy::diagnostic::FrameCountPlugin;
 use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::time::TimePlugin;
-use citro3d::buffer;
-use citro3d::render::ClearFlags;
-use citro3d::render::Target;
-use citro3d::texture as citro_tex;
+use citro2d::color::Rgba;
+use citro2d::C2d;
 use ctru::prelude::*;
-use ctru::services::gfx::RawFrameBuffer;
-use ctru::services::gfx::Screen;
 use input::ExitRequested;
 use input::Input3dsPlugin;
-use render::{ColorRect, DrawBatch, GpuResources, Render3dsPlugin, Sprite, TextureStorage};
+use render::{ColorRect, TextureStorage};
 
-const CLEAR_COLOR: u32 = 0x68_B0_D8_FF;
+const CLEAR_COLOR: Rgba = Rgba {
+    r: 0x68,
+    g: 0xB0,
+    b: 0xD8,
+    a: 0xFF,
+};
 
 fn main() {
     let apt = Apt::new().unwrap();
@@ -45,12 +47,10 @@ fn main() {
 
     let _console = Console::new(gfx.bottom_screen.borrow_mut());
 
-    let mut instance = citro3d::Instance::new().unwrap();
+    let mut c2d = C2d::init().unwrap();
 
-    let mut top_screen = gfx.top_screen.borrow_mut();
-    let RawFrameBuffer { width, height, .. } = top_screen.raw_framebuffer();
-    let mut top_target = instance
-        .render_target(width, height, top_screen, None)
+    let top_target = c2d
+        .create_screen_target(gfx.top_screen.borrow_mut())
         .unwrap();
 
     let mut app = App::new();
@@ -58,7 +58,6 @@ fn main() {
     app.add_plugins(FrameCountPlugin);
     app.add_plugins(TimePlugin);
     app.add_plugins(ScheduleRunnerPlugin::run_once());
-    app.add_plugins(Render3dsPlugin);
     app.add_plugins(Input3dsPlugin);
     app.add_plugins(debug_input::DebugInputPlugin);
     app.add_plugins(audio::Audio3dsPlugin);
@@ -79,52 +78,11 @@ fn main() {
             break;
         }
 
-        // Read GPU resources and texture storage before entering render closure
-        let world = app.world();
-        let gpu = world.non_send_resource::<GpuResources>();
-        let tex_storage = world.non_send_resource::<TextureStorage>();
-
-        instance.render_frame_with(|mut frame| {
-            top_target.clear(ClearFlags::ALL, CLEAR_COLOR, 0);
-            frame.select_render_target(&mut top_target).unwrap();
-
-            for batch in &gpu.draw_batches {
-                match batch {
-                    DrawBatch::Textured {
-                        texture_handle,
-                        buf_info,
-                    } => {
-                        frame.bind_program(&gpu.textured_program);
-                        frame.bind_vertex_uniform(
-                            gpu.textured_projection_idx,
-                            &gpu.projection,
-                        );
-                        frame.set_texenvs(&[gpu.textured_texenv]);
-                        frame.set_attr_info(&gpu.textured_attr_info);
-                        if let Some(tex) = tex_storage.get(texture_handle) {
-                            frame.bind_texture(citro_tex::Index::Texture0, tex);
-                        }
-                        frame
-                            .draw_arrays(buffer::Primitive::Triangles, buf_info, None)
-                            .unwrap();
-                    }
-                    DrawBatch::Colored { buf_info } => {
-                        frame.bind_program(&gpu.color_program);
-                        frame.bind_vertex_uniform(
-                            gpu.color_projection_idx,
-                            &gpu.projection,
-                        );
-                        frame.set_texenvs(&[gpu.color_texenv]);
-                        frame.set_attr_info(&gpu.color_attr_info);
-                        frame
-                            .draw_arrays(buffer::Primitive::Triangles, buf_info, None)
-                            .unwrap();
-                    }
-                }
-            }
-
-            frame
-        });
+        let world = app.world_mut();
+        c2d.draw_with_clear(CLEAR_COLOR, &top_target, |ctx| {
+            ctx.draw(BevyWorld { world })
+        })
+        .unwrap();
     }
 }
 
@@ -134,9 +92,9 @@ fn setup_scene(mut commands: Commands, mut textures: NonSendMut<TextureStorage>)
         ColorRect {
             width: 400.0,
             height: 240.0,
-            color: [0.2, 0.3, 0.8],
+            color: Rgba::WHITE,
         },
-        Transform::from_xyz(200.0, 120.0, -10.0),
+        Transform::from_xyz(0.0, 120.0, -1.0),
     ));
 
     // Test: same size as trainer, as red ColorRect
@@ -144,20 +102,20 @@ fn setup_scene(mut commands: Commands, mut textures: NonSendMut<TextureStorage>)
         ColorRect {
             width: 128.0,
             height: 192.0,
-            color: [1.0, 0.0, 0.0],
+            color: Rgba::RED,
         },
-        Transform::from_xyz(200.0, 120.0, -1.0),
+        Transform::from_xyz(200.0, 120.0, 1.0),
     ));
 }
 
 fn play_music(mut commands: Commands) {
-    commands.spawn((
-        audio::StreamingAudio {
-            path: "romfs:/SkyRuins.pcm".into(),
-            sample_rate: 44100.0,
-            stereo: false,
-            looping: true,
-        },
-        PlayAudio,
-    ));
+    // commands.spawn((
+    //     audio::StreamingAudio {
+    //         path: "romfs:/SkyRuins.pcm".into(),
+    //         sample_rate: 44100.0,
+    //         stereo: false,
+    //         looping: true,
+    //     },
+    //     PlayAudio,
+    // ));
 }
