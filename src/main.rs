@@ -5,7 +5,7 @@ mod debug_input;
 mod input;
 mod render;
 
-use crate::render::BevyWorld;
+use crate::render::{BevyWorld, Sprite};
 use audio::PlayAudio;
 use bevy::app::ScheduleRunnerPlugin;
 use bevy::app::TaskPoolPlugin;
@@ -14,6 +14,7 @@ use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::time::TimePlugin;
 use citro2d::color::Rgba;
+use citro2d::texture::Texture;
 use citro2d::C2d;
 use ctru::prelude::*;
 use input::ExitRequested;
@@ -104,7 +105,13 @@ fn setup_scene(mut commands: Commands, mut textures: NonSendMut<TextureStorage>)
             height: 192.0,
             color: Rgba::RED,
         },
-        Transform::from_xyz(200.0, 120.0, 1.0),
+        Transform::from_xyz(200.0, 120.0, 0.0),
+    ));
+
+    let (handle, section) = textures.load_png("romfs:/icon.png");
+    commands.spawn((
+        Sprite { handle, section },
+        Transform::from_xyz(0.0, 0.0, 1.0),
     ));
 }
 

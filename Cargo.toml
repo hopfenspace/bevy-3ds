@@ -4,8 +4,13 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+citro2d = {
+    git = "https://github.com/hopfenspace/rust-3ds",
+    rev = "1cbf1165054fd2cc2b9d8d00eb416d0cd05f1c6c",
+    features = ["image"],
+}
 ctru-rs = { git = "https://github.com/rust3ds/ctru-rs" }
-citro2d = { git = "https://github.com/hopfenspace/rust-3ds", features = ["image"], rev = "278747be41a97e46d81725c14e4ede3d955b7e7b" }
+
 bevy = { version = "~0.18", default-features = false }
 image = { version = "~0.25", default-features = false, features = ["png"] }
 # OGG decoder

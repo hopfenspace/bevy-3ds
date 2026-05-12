@@ -2,24 +2,15 @@ use bevy::ecs::system::RunSystemOnce;
 use bevy::prelude::*;
 use citro2d::color::Rgba;
 use citro2d::draw::Ctx;
-use citro2d::image::Image;
+use citro2d::texture::{Texture, TextureSection};
 
 // --- Components ---
-
-/// Handle to a loaded texture.
-#[derive(Component, Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct TextureHandle(pub usize);
 
 /// A textured sprite. Requires TextureHandle + Transform.
 #[derive(Component, Debug, Copy, Clone)]
 pub struct Sprite {
-    // Sub image
-}
-
-impl Default for Sprite {
-    fn default() -> Self {
-        Self {}
-    }
+    pub handle: TextureHandle,
+    pub section: TextureSection,
 }
 
 /// A colored rectangle (no texture). Requires Transform.
@@ -33,8 +24,11 @@ pub struct ColorRect {
 // --- Texture storage ---
 
 pub struct TextureStorage {
-    textures: Vec<Image>,
+    textures: Vec<Texture>,
 }
+
+#[derive(Copy, Clone, Debug, Ord, PartialOrd, Eq, PartialEq, Hash)]
+pub struct TextureHandle(usize);
 
 impl TextureStorage {
     pub fn new() -> Self {
@@ -44,44 +38,25 @@ impl TextureStorage {
     }
 
     /// Load a .png texture file from the given path. Returns a handle.
-    pub fn load_png(&mut self, path: &str) -> TextureHandle {
+    pub fn load_png(&mut self, path: &str) -> (TextureHandle, TextureSection) {
         let image = image::open(path).unwrap_or_else(|e| panic!("failed to read {path}: {e}"));
-        let tex = Image::from_image(image);
+        let (tex, section) = Texture::from_image(image);
         self.textures.push(tex);
-        TextureHandle(self.textures.len() - 1)
+        (TextureHandle(self.textures.len() - 1), section)
     }
 
-    pub fn get(&self, handle: &TextureHandle) -> Option<&Image> {
+    pub fn get(&self, handle: &TextureHandle) -> Option<&Texture> {
         self.textures.get(handle.0)
     }
 
-    pub fn get_mut(&mut self, handle: &TextureHandle) -> Option<&mut Image> {
+    pub fn get_mut(&mut self, handle: &TextureHandle) -> Option<&mut Texture> {
         self.textures.get_mut(handle.0)
     }
 }
 
-// --- Batch preparation system ---
+// --- System ---
 
-pub enum Drawable {
-    Textured {
-        sprite: Sprite,
-        tex: TextureHandle,
-        transform: Transform,
-    },
-    Colored {
-        rect: ColorRect,
-        transform: Transform,
-    },
-}
-impl Drawable {
-    pub fn z(&self) -> f32 {
-        match self {
-            Drawable::Textured { transform, .. } => transform.translation.z,
-            Drawable::Colored { transform, .. } => transform.translation.z,
-        }
-    }
-}
-
+/// [`citro2d::draw::Drawable`] rendering the bevy [`World`]
 pub struct BevyWorld<'app> {
     pub world: &'app mut World,
 }
@@ -93,15 +68,14 @@ impl citro2d::draw::Drawable for BevyWorld<'_> {
 fn render(
     mut ctx: InMut<Ctx>,
     mut tex_storage: NonSendMut<TextureStorage>,
-    textured_query: Query<(&Sprite, &TextureHandle, &Transform)>,
+    textured_query: Query<(&Sprite, &Transform)>,
     colored_query: Query<(&ColorRect, &Transform)>,
 ) -> citro2d::draw::Result {
     let mut to_draw = Vec::new();
 
-    for (sprite, tex, transform) in textured_query.iter() {
+    for (sprite, transform) in textured_query.iter() {
         to_draw.push(Drawable::Textured {
             sprite: *sprite,
-            tex: *tex,
             transform: *transform,
         });
     }
@@ -119,15 +93,17 @@ fn render(
 
     for drawable in to_draw {
         match drawable {
-            Drawable::Textured {
-                sprite,
-                tex,
-                transform,
-            } => {
+            Drawable::Textured { sprite, transform } => {
                 // TODO: apply transform.scale
 
-                let texture = tex_storage.get_mut(&tex).unwrap();
-                ctx.image(texture, transform.translation.x, transform.translation.y)?;
+                let texture = tex_storage.get_mut(&sprite.handle).unwrap();
+                ctx.draw(citro2d::draw::Image {
+                    section: sprite.section,
+                    texture,
+                    x: transform.translation.x,
+                    y: transform.translation.y,
+                    d: transform.translation.z,
+                })?;
             }
             Drawable::Colored { rect, transform } => {
                 // TODO: apply transform.scale
@@ -148,4 +124,23 @@ fn render(
     }
 
     Ok(())
+}
+
+enum Drawable {
+    Textured {
+        sprite: Sprite,
+        transform: Transform,
+    },
+    Colored {
+        rect: ColorRect,
+        transform: Transform,
+    },
+}
+impl Drawable {
+    fn z(&self) -> f32 {
+        match self {
+            Drawable::Textured { transform, .. } => transform.translation.z,
+            Drawable::Colored { transform, .. } => transform.translation.z,
+        }
+    }
 }
